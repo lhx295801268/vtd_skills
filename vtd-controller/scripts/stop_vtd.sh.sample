@@ -1,0 +1,16 @@
+#!/bin/bash
+# VTD停止脚本示例
+# 使用方法: ./stop_vtd.sh
+
+# VTD安装路径
+VTD_HOME="/opt/VTD"
+
+# 停止VTD
+cd $VTD_HOME
+./killVtd.sh &
+
+# 等待VTD停止
+echo "Waiting for VTD to stop..."
+sleep 3
+
+echo "VTD stopped"

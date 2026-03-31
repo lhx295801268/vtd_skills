@@ -1,0 +1,16 @@
+#!/bin/bash
+# VTD启动脚本示例
+# 使用方法: ./start_vtd.sh
+
+# VTD安装路径
+VTD_HOME="/opt/VTD"
+
+# 启动VTD
+cd $VTD_HOME
+./vtd.sh &
+
+# 等待VTD启动完成
+echo "Waiting for VTD to start..."
+sleep 5
+
+echo "VTD started"

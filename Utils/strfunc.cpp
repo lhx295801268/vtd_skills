@@ -1,0 +1,308 @@
+﻿#include "strfunc.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+#ifdef _MSC_VER
+#define vsprintf vsprintf_s
+//#define fopen fopen_s
+#endif
+
+std::string strfunc::readStringFromFile(const std::string& filename)
+{
+    FILE* fp = fopen(filename.c_str(), "rb");
+    if (fp)
+    {
+        fseek(fp, 0, SEEK_END);
+        int length = ftell(fp);
+        fseek(fp, 0, 0);
+        std::string str;
+        str.resize(length, '\0');
+        if (fread((void*)str.c_str(), 1, length, fp) < length)
+        {
+            //fprintf(stderr, "Read file %s unfinished!\n", filename.c_str());
+        }
+        fclose(fp);
+        return str;
+    }
+    //fprintf(stderr, "Cannot open file %s!\n", filename.c_str());
+    return "";
+}
+
+int strfunc::writeStringToFile(const std::string& str, const std::string& filename)
+{
+    FILE* fp = fopen(filename.c_str(), "wb");
+    if (fp)
+    {
+        int length = str.length();
+        fwrite(str.c_str(), 1, length, fp);
+        fclose(fp);
+        return length;
+    }
+    //fprintf(stderr, "Cannot write file %s!\n", filename.c_str());
+    return -1;
+}
+
+void strfunc::replaceOneSubStringRef(std::string& s, const std::string& oldstring, const std::string& newstring, int pos0 /*=0*/)
+{
+    if (oldstring.empty() || oldstring == newstring)
+    {
+        return;
+    }
+    auto pos = s.find(oldstring, pos0);
+    if (pos != std::string::npos)
+    {
+        s.replace(pos, oldstring.length(), newstring);
+    }
+}
+
+void strfunc::replaceAllSubStringRef(std::string& s, const std::string& oldstring, const std::string& newstring)
+{
+    if (oldstring.empty() || oldstring == newstring)
+    {
+        return;
+    }
+    auto pos = s.find(oldstring);
+    while (pos != std::string::npos)
+    {
+        s.replace(pos, oldstring.length(), newstring);
+        pos = s.find(oldstring, pos + newstring.length());
+    }
+}
+
+std::string strfunc::replaceOneSubString(const std::string& s, const std::string& oldstring, const std::string& newstring, int pos0 /*= 0*/)
+{
+    std::string s1 = s;
+    replaceOneSubStringRef(s1, oldstring, newstring, pos0);
+    return s1;
+}
+
+std::string strfunc::replaceAllSubString(const std::string& s, const std::string& oldstring, const std::string& newstring)
+{
+    std::string s1 = s;
+    replaceAllSubStringRef(s1, oldstring, newstring);
+    return s1;
+}
+
+void strfunc::replaceOneStringInFile(const std::string& oldfilename, const std::string& newfilename, const std::string& oldstring, const std::string& newstring)
+{
+    std::string s = readStringFromFile(oldfilename);
+    if (s.length() <= 0)
+    {
+        return;
+    }
+    replaceOneSubStringRef(s, oldstring, newstring);
+    writeStringToFile(s, newfilename);
+}
+
+void strfunc::replaceAllStringInFile(const std::string& oldfilename, const std::string& newfilename, const std::string& oldstring, const std::string& newstring)
+{
+    std::string s = readStringFromFile(oldfilename);
+    if (s.length() <= 0)
+    {
+        return;
+    }
+    replaceAllSubStringRef(s, oldstring, newstring);
+    writeStringToFile(s, newfilename);
+}
+
+std::string strfunc::findANumber(const std::string& s)
+{
+    bool findPoint = false;
+    bool findNumber = false;
+    bool findE = false;
+    std::string n;
+    for (int i = 0; i < s.length(); i++)
+    {
+        char c = s[i];
+        if (c >= '0' && c <= '9' || c == '-' || c == '.' || c == 'e' || c == 'E')
+        {
+            if (c >= '0' && c <= '9' || c == '-')
+            {
+                findNumber = true;
+                n += c;
+            }
+            if (c == '.')
+            {
+                if (!findPoint)
+                {
+                    n += c;
+                }
+                findPoint = true;
+            }
+            if (c == 'e' || c == 'E')
+            {
+                if (findNumber && !(findE))
+                {
+                    n += c;
+                    findE = true;
+                }
+            }
+        }
+        else
+        {
+            if (findNumber)
+            {
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+unsigned strfunc::findTheLast(const std::string& s, const std::string& content)
+{
+    size_t pos = 0, prepos = 0;
+    while (pos != std::string::npos)
+    {
+        prepos = pos;
+        pos = s.find(content, prepos + 1);
+        //printf("%d\n",pos);
+    }
+    return prepos;
+}
+
+std::vector<std::string> strfunc::splitString(std::string str, std::string pattern, bool ignore_psspace)
+{
+    std::string::size_type pos;
+    std::vector<std::string> result;
+    if (str.empty())
+    {
+        return result;
+    }
+    if (pattern.empty())
+    {
+        pattern = ",;| ";
+    }
+    str += pattern[0];    //扩展字符串以方便操作
+    bool have_space = pattern.find(" ") != std::string::npos;
+    int size = str.size();
+    for (int i = 0; i < size; i++)
+    {
+        if (have_space)
+        {
+            //当空格作为分隔符时，连续空格视为一个
+            while (str[i] == ' ')
+            {
+                i++;
+            }
+        }
+        pos = str.find_first_of(pattern, i);
+        if (pos < size)
+        {
+            std::string s = str.substr(i, pos - i);
+            if (ignore_psspace)
+            {
+                auto pre = s.find_first_not_of(" ");
+                auto suf = s.find_last_not_of(" ");
+                if (pre != std::string::npos && suf != std::string::npos)
+                {
+                    s = s.substr(pre, suf - pre + 1);
+                }
+            }
+            result.push_back(s);
+            i = pos;
+        }
+    }
+    return result;
+}
+
+bool strfunc::isProChar(char c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'z') || (c >= '(' && c <= ')');
+}
+
+std::string strfunc::toLowerCase(const std::string& s)
+{
+    std::string s1 = s;
+    std::transform(s1.begin(), s1.end(), s1.begin(), ::tolower);
+    return s1;
+}
+
+std::string strfunc::toUpperCase(const std::string& s)
+{
+    std::string s1 = s;
+    std::transform(s1.begin(), s1.end(), s1.begin(), ::toupper);
+    return s1;
+}
+
+std::string strfunc::WString2String(const std::wstring& ws)
+{
+    std::string strLocale = setlocale(LC_ALL, "");
+    const wchar_t* wchSrc = ws.c_str();
+    size_t nDestSize = wcstombs(NULL, wchSrc, 0) + 1;
+    char* chDest = new char[nDestSize];
+    memset(chDest, 0, nDestSize);
+    wcstombs(chDest, wchSrc, nDestSize);
+    std::string strResult = chDest;
+    delete[]chDest;
+    setlocale(LC_ALL, strLocale.c_str());
+    return strResult;
+}
+
+std::wstring strfunc::String2WString(const std::string& s)
+{
+    std::string strLocale = setlocale(LC_ALL, "");
+    const char* chSrc = s.c_str();
+    size_t nDestSize = mbstowcs(NULL, chSrc, 0) + 1;
+    wchar_t* wchDest = new wchar_t[nDestSize];
+    wmemset(wchDest, 0, nDestSize);
+    mbstowcs(wchDest, chSrc, nDestSize);
+    std::wstring wstrResult = wchDest;
+    delete[]wchDest;
+    setlocale(LC_ALL, strLocale.c_str());
+    return wstrResult;
+}
+#if WIN32
+#include <codecvt>
+#endif
+std::string strfunc::LoadJson2Str(const char* path) {
+    std::string res = "";
+    if (path == nullptr) return res;
+
+#if WIN32
+    std::wifstream iss(path);
+    if (iss.is_open() == false) return res;
+    iss.imbue(std::locale(std::locale(), new std::codecvt_utf8<wchar_t>()));
+    res = WString2String(std::wstring((std::istreambuf_iterator<wchar_t>(iss)), std::istreambuf_iterator<wchar_t>()));
+    iss.close();
+#else
+    std::ifstream file(path);
+    if (file.is_open() == false) return res;
+    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    res = content;
+    file.close();
+#endif
+    return res;
+}
+
+//测试代码
+//std::string ws2s(const std::wstring& ws) {
+//    std::string curLocale = setlocale(LC_ALL, NULL);
+//    setlocale(LC_ALL, "chs");
+//    // curLocale ="c";
+//    const wchar_t* _Source = ws.c_str();
+//    size_t _Dsize = 2 * ws.size() + 1;
+//    char* _Dest = new char[_Dsize];
+//    memset(_Dest, 8, _Dsize);
+//    wcstombs(_Dest, _Source, _Dsize);
+//    std::string result = _Dest;
+//    delete[] _Dest;
+//    setlocale(LC_ALL, curLocale.c_str());
+//    return result;
+//}
+//
+//std::wstring s2ws(const std::string& s) {
+//    std::string curLocale = setlocale(LC_ALL, NULL);
+//    setlocale(LC_ALL, "en_US.UTF-8");
+//    // curLocale ="c";
+//    const char* _Source = s.c_str();
+//    size_t _Dsize = s.size() + 1;
+//    wchar_t* _Dest = new wchar_t[_Dsize];
+//    memset(_Dest, 0, _Dsize);
+//    mbstowcs(_Dest, _Source, _Dsize);
+//    std::wstring result = _Dest;
+//    delete[] _Dest;
+//    setlocale(LC_ALL, "C");
+//    return result;
+//}
