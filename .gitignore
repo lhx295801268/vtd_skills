@@ -1,0 +1,4 @@
+.vscode/
+build/
+ParseBag2MsgFile/build/
+~.o
